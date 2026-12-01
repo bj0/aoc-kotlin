@@ -8,14 +8,25 @@ sealed interface PuzKey {
   val year: Int
   val day: Int
   val variant: String
+}
 
-  companion object {
-    fun of(year: Int, day: Int, variant: String): PuzKey = Impl(year, day, variant)
-  }
+@Serializable
+data class PuzKeyImpl(
+  override val year: Int,
+  override val day: Int,
+  override val variant: String,
+) : PuzKey
 
-  @Serializable
-  data class Impl(override val year: Int, override val day: Int, override val variant: String) :
-    PuzKey
+fun String.toPuzKey(variantOverride: String = ""): PuzKey {
+  val parts = split('.')
+  val year = parts.first().substringAfter("year").toInt()
+  val className = parts.last().substringBefore('$')
+  val day = className.getInts().firstOrNull()
+    ?: error("No day number found in qualified name $this")
+  val variantRaw = className.substringAfter("Day").dropWhile { it.isDigit() }
+  val variant = if (variantOverride.isNotEmpty()) variantOverride
+  else variantRaw.takeIf { it.isNotEmpty() } ?: "Default"
+  return PuzKeyImpl(year, day, variant)
 }
 
 interface Puz<out P1, out P2> : PuzKey {
@@ -27,15 +38,12 @@ interface Puz<out P1, out P2> : PuzKey {
 }
 
 fun PuzDSL.resolvePuzzle(): Puz<Any?, Any?> {
-  val parts = this::class.qualifiedName!!.split('.')
-  val year = parts.first().substringAfter("year").toInt()
-  val day = parts.last().getInts().last()
-  val variant = parts.last().substringAfter("Day").dropWhile { it.isDigit() }
+  val key = this::class.qualifiedName!!.toPuzKey()
 
   return object : Puz<Any?, Any?> {
-    override val year: Int = year
-    override val day: Int = day
-    override val variant: String = variant.takeIf { it.isNotEmpty() } ?: "Default"
+    override val year: Int = key.year
+    override val day: Int = key.day
+    override val variant: String = key.variant
 
     context(_: PuzzleInput)
     override fun part1(): Any? = runBlocking { this@resolvePuzzle.part1() }

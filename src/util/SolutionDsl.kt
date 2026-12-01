@@ -60,6 +60,8 @@ fun interface Solution<T> {
   suspend fun PuzzleInput.solve(): T
 }
 
+data class SolutionPair<P1, P2>(val part1: Solution<P1>, val part2: Solution<P2>)
+
 private operator fun <P1, P2> PuzzleDefinition<P1, P2>.provideDelegate(
   thisRef: Any?,
   property: KProperty<*>,
@@ -79,12 +81,12 @@ private operator fun <P1, P2> PuzzleDefinition<P1, P2>.provideDelegate(
   ) {
     this@provideDelegate.build()
   }
-  part1 to part2
+  SolutionPair(part1, part2)
 }
 
 fun solution(body: PuzzleDefinition<*, *>): Puzzle<out Any?, out Any?> {
   val solution by body
-  return Puzzle(solution.first, solution.second)
+  return Puzzle(solution.part1, solution.part2)
 }
 
 class Puzzle<P1, P2>(private val solution1: Solution<P1>, private val solution2: Solution<P2>) {
@@ -99,10 +101,10 @@ abstract class PuzDSL(body: PuzzleDefinition<*, *>) {
   private val solutions by body
 
   context(pi: PuzzleInput)
-  suspend fun part1() = with(solutions.first) { pi.solve() }
+  suspend fun part1() = with(solutions.part1) { pi.solve() }
 
   context(pi: PuzzleInput)
-  suspend fun part2() = with(solutions.second) { pi.solve() }
+  suspend fun part2() = with(solutions.part2) { pi.solve() }
 }
 
 fun KProperty0<Puzzle<*, *>>.solve(
@@ -138,14 +140,7 @@ private fun KProperty0<Puzzle<*, *>>.resolvePuzzle(): Puz<Any?, Any?> {
 }
 
 // pull out year and day from a string, pass in variant
-private fun String.resolvePuzzleKey(variant: String): PuzKey =
-  split('.').let { parts ->
-    PuzKey.of(
-      parts.first().substringAfter("year").toInt(),
-      parts.last().substringBefore('$').getInts().first(),
-      variant,
-    )
-  }
+private fun String.resolvePuzzleKey(variant: String): PuzKey = this.toPuzKey(variant)
 
 fun PuzDSL.solveAll(
   input: InputProvider = InputProvider.Default,
