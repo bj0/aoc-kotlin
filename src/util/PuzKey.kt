@@ -21,11 +21,10 @@ fun String.toPuzKey(variantOverride: String = ""): PuzKey {
   val parts = split('.')
   val year = parts.first().substringAfter("year").toInt()
   val className = parts.last().substringBefore('$')
-  val day = className.getInts().firstOrNull()
-    ?: error("No day number found in qualified name $this")
+  val day =
+    className.getInts().firstOrNull() ?: error("No day number found in qualified name $this")
   val variantRaw = className.substringAfter("Day").dropWhile { it.isDigit() }
-  val variant = if (variantOverride.isNotEmpty()) variantOverride
-  else variantRaw.takeIf { it.isNotEmpty() } ?: "Default"
+  val variant = variantOverride.ifEmpty { variantRaw.takeIf { it.isNotEmpty() } ?: "Default" }
   return PuzKeyImpl(year, day, variant)
 }
 

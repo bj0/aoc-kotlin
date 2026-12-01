@@ -21,7 +21,7 @@ fun interface Parser<T> {
   context(_: PuzzleInput)
   operator fun invoke() = parse()
 
-  operator fun invoke(input: String) = with(PuzzleInput.of(input)) { parse() }
+  operator fun invoke(input: String) = context(PuzzleInput.of(input)) { parse() }
 }
 
 fun <R> lineParser(mapper: (line: String) -> R) = Parser { lines.map(mapper) }
@@ -68,7 +68,7 @@ private operator fun <P1, P2> PuzzleDefinition<P1, P2>.provideDelegate(
 ) = lazy {
   var part1 = Solution<P1> { TODO() }
   var part2 = Solution<P2> { TODO() }
-  with(
+  context(
     object : SolutionsScope<P1, P2> {
       override fun part1(solution: Solution<P1>) {
         part1 = solution
@@ -214,4 +214,4 @@ private fun Any?.toResultString() =
 
 // default inputs
 fun Iterable<Puz<*, *>>.solveAll(runIterations: Int = 1) =
-  with(InputProvider) { solveAllWithInput(runIterations) }
+  context(InputProvider) { solveAllWithInput(runIterations) }
