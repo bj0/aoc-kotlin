@@ -6,14 +6,13 @@ product:
 
 settings:
   kotlin:
-    serialization: json
+    serialization: enabled
     freeCompilerArgs:
-      - "-Xcontext-parameters"
       - "-Xcontext-sensitive-resolution"
-      - "-Xnested-type-aliases"
 
 
 dependencies:
+  - $kotlin.serialization.json
   - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2
   - io.arrow-kt:arrow-core:2.2.0
   - io.arrow-kt:arrow-fx-coroutines:2.2.0
@@ -27,6 +26,7 @@ dependencies:
   - org.jetbrains.kotlinx:multik-core:0.2.3
   - org.jetbrains.kotlinx:multik-default:0.2.3
   - tools.aqua:z3-turnkey:4.12.2
+  - io.github.dmitrynekrasov:kodvent:0.4.1
 
 
 
