@@ -1,5 +1,6 @@
 package year2026
 
+import kodvent.input.ints
 import util.*
 
 fun main() {
@@ -8,33 +9,34 @@ fun main() {
 
 object Day1 : Solutions {
   val first = solution {
-    part1 {
-      lines
-        .fold(mapOf<String, Int>()) { map, id ->
+    val ids = parser { input.ints() }
+    part1(ids) { ids ->
+      ids
+        .fold(mapOf<Int, Int>()) { map, id ->
           map + (id to (map[id] ?: 0) + 1)
         }
         .entries
         .sortedBy { it.value }
         .takeLast(3)
-        .fold(1) { acc, entry -> acc * entry.key.toInt() }
+        .fold(1) { acc, entry -> acc * entry.key }
     }
 
-    part2 {
-      lines
-        .fold(mapOf<String, Int>()) { map, id ->
+    part2(ids) { ids ->
+      ids
+        .fold(mapOf<Int, Int>()) { map, id ->
           map + (id to (map[id] ?: 0) + 1)
         }
         .entries
         .sortedBy { it.value }
         .take(3)
-        .fold(1) { acc, entry -> acc * entry.key.toInt() }
+        .fold(1) { acc, entry -> acc * entry.key }
     }
   }
 
   val grouping = solution {
-    part1 {
-      input
-        .getInts()
+    val ids = parser { input.getInts() }
+    part1(ids) { ids ->
+      ids
         .groupingBy { it }
         .eachCount()
         .entries
@@ -44,9 +46,8 @@ object Day1 : Solutions {
         .reduce(Int::times)
     }
 
-    part2 {
-      input
-        .getInts()
+    part2(ids) { ids ->
+      ids
         .groupingBy { it }
         .eachCount()
         .entries
