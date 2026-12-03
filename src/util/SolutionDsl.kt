@@ -130,7 +130,7 @@ fun <T : Solutions> T.solveAll(input: InputProvider = InputProvider.Default) {
         val key = javaClass.name.resolvePuzzleKey(it.name)
         (it as KProperty1<T, Puzzle<*, *>>).get(this).resolvePuzzle(key.year, key.day, key.variant)
       }
-  with(input) { solutions.solveAll() }
+  context(input) { solutions.solveAllWithInput() }
 }
 
 // pull year and day out of property0 name and then get it
