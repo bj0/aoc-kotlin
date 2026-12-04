@@ -22,7 +22,7 @@ object Day2 : Solutions {
     }
 
     part2() {
-      val counts = input.groupingBy { it }.eachCount().debug()
+      val counts = input.groupingBy { it }.eachCount()
       var lastIndex = 0
       var total = 0
       "rvbgyo"
