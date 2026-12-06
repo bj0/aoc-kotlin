@@ -6,27 +6,30 @@ product:
 
 settings:
   kotlin:
+    version: 2.5.0
     serialization: enabled
     freeCompilerArgs:
       - "-Xcontext-sensitive-resolution"
+      - "-Xname-based-destructuring=name-mismatch"
+      - "-Xcompanion-blocks-and-extensions"
+      - "-Xfull-value-classes"
 
 
 dependencies:
   - $kotlin.serialization.json
-  - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2
-  - io.arrow-kt:arrow-core:2.2.0
-  - io.arrow-kt:arrow-fx-coroutines:2.2.0
+  - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0
+  - io.arrow-kt:arrow-core:2.3.0.1
+  - io.arrow-kt:arrow-fx-coroutines:2.3.0.1
   - io.ksmt:ksmt-core:0.5.26
   - io.ksmt:ksmt-z3:0.5.26
   - $kotlin.reflect
   - space.kscience:kmath-core:0.4.0
-  - org.jetbrains.kotlinx:kotlinx-datetime:0.7.1
+  - org.jetbrains.kotlinx:kotlinx-datetime:0.8.0
   - com.akuleshov7:ktoml-file:0.5.2
   - com.akuleshov7:ktoml-core:0.5.2
-  - org.jetbrains.kotlinx:multik-core:0.2.3
-  - org.jetbrains.kotlinx:multik-default:0.2.3
+  - org.jetbrains.kotlinx:multik-core:0.3.1
+  - org.jetbrains.kotlinx:multik-default:0.3.1
   - tools.aqua:z3-turnkey:4.12.2
-  - io.github.dmitrynekrasov:kodvent:0.4.1
 
 
 
