@@ -1,6 +1,5 @@
 package year2026
 
-import kodvent.input.ints
 import util.*
 
 fun main() {
@@ -9,7 +8,7 @@ fun main() {
 
 object Day1 : Solutions {
   val first = solution {
-    val ids = parser { input.ints() }
+    val ids = parser { input.getInts() }
     part1(ids) { ids ->
       ids
         .fold(mapOf<Int, Int>()) { map, id ->

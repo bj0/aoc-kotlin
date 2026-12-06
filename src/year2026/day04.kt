@@ -1,3 +1,5 @@
+@file:Suppress("unused")
+
 package year2026
 
 import util.*
@@ -43,7 +45,7 @@ object Day4 : Solutions {
         if (ins.length == line.length) return line.length.toLong()
         if (
           ins.isNotEmpty() &&
-            line.withIndex().all { (i, ch) -> ch == '?' || ch == ins[i % ins.length] }
+            line.withIndex().all { [i, ch] -> ch == '?' || ch == ins[i % ins.length] }
         )
           return ins.length.toLong()
 
@@ -56,7 +58,7 @@ object Day4 : Solutions {
       return rec("")
     }
 
-    part1() {
+    part1 {
       input.lines().sumOf { line ->
         proc(line)
       }
@@ -69,7 +71,7 @@ object Day4 : Solutions {
       val indexes = chars.associateWith { ch -> line.indices.filter { i -> line[i] == ch } }
 
       (chars.size..line.length).first { len ->
-        val modulos = indexes.map { (_, value) ->
+        val modulos = indexes.map { (val value) ->
           value.map { it % len }.toSet()
         }
         // make sure they're all disjoint
@@ -112,14 +114,14 @@ object Day4 : Solutions {
     }
   }
 
-  // michael solution, same idea as disjoint sets but prettier
+  // Michael solution, same idea as disjoint sets but prettier
   val periods = solution {
     fun String.shortestPeriod() =
       (1..length).first { period ->
         withIndex()
-          .filter { (_, c) -> c != '?' }
-          .groupBy({ (i, _) -> i % period }, { (_, c) -> c })
-          .all { (_, colors) -> colors.toSet().size == 1 }
+          .filter { [_, c] -> c != '?' }
+          .groupBy({ [i] -> i % period }, { (val value) -> value })
+          .all { (val value) -> value.toSet().size == 1 }
       }
 
     part1 {
@@ -165,8 +167,8 @@ object Day4 : Solutions {
         barcode
           .withIndex()
           .filterNot { it.value == '?' }
-          .groupBy({ (i, _) -> i % length }, { (_, c) -> c })
-          .all { (_, chars) -> chars.allEqual() }
+          .groupBy({ [i] -> i % length }, { (val value) -> value })
+          .all { (val value) -> value.allEqual() }
       } ?: 0
     part1 {
       lines.sumOf { barcode -> solve(barcode) }
