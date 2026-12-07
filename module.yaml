@@ -20,8 +20,8 @@ dependencies:
   - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0
   - io.arrow-kt:arrow-core:2.3.0.1
   - io.arrow-kt:arrow-fx-coroutines:2.3.0.1
-  - io.ksmt:ksmt-core:0.5.26
-  - io.ksmt:ksmt-z3:0.5.26
+  - io.ksmt:ksmt-core:0.6.7
+  - io.ksmt:ksmt-z3:0.6.7
   - $kotlin.reflect
   - space.kscience:kmath-core:0.4.0
   - org.jetbrains.kotlinx:kotlinx-datetime:0.8.0
