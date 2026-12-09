@@ -2,11 +2,23 @@
 
 package year2026
 
-import arrow.core.right
+import java.util.PriorityQueue
+import kotlin.collections.mutableListOf
+import kotlin.comparisons.compareBy
+import kotlin.to
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import util.Grid
 import util.InputProvider
 import util.LongPoint
 import util.Solutions
+import util.StringGrid
+import util.debug
 import util.down
 import util.input
 import util.left
@@ -17,6 +29,7 @@ import util.part2
 import util.point
 import util.right
 import util.solution
+import util.solve
 import util.solveAll
 import util.toGrid
 import util.toStringGrid
@@ -64,7 +77,29 @@ fun main() {
         ),
     )
 
+    //    Day9::try3.solve()
+    Day9::try4.solve()
     //    Day9.solveAll()
+
+    //    Day9_2.solveAll(
+    //        InputProvider.raw(
+    //            """
+    //            ..........
+    //            .|.F..|...
+    //            ..|....-..
+    //            ...L.F-..J
+    //            L...#...-.
+    //            .....-...|
+    //            ..7#L..|..
+    //            |.........
+    //            ..||..-.-.
+    //            ..........
+    //            """
+    //                .trimIndent(),
+    //        ),
+    //    )
+
+    //    Day9_2.solveAll()
 }
 
 object Day9 : Solutions {
@@ -316,27 +351,8 @@ object Day9 : Solutions {
         //            }
         //        }
 
-        part2() {
-            val grid = lines.toStringGrid()
-            var spots = grid.findAll { point, ch -> ch == '.' }
-            var changed = spots
-            var grid0 = grid
-            while (changed.isNotEmpty()) {
-                val newChanged =
-                    context(
-                        grid0,
-                        //                        .debug("g:")
-                    ) {
-                        spots
-                            .mapNotNull { p -> p.getTrace()?.let { t -> p to t } }
-                            .toMap() // .debug()
-                    }
-                grid0 = grid0.copy(newChanged)
-                changed = newChanged.keys
-                spots = spots - changed
-            }
-
-            //            (grid0 as StringGrid).data.joinToString("\n").debug()
+        part2 {
+            val grid = fillGrid(lines.toStringGrid())
 
             fun next(last: LongPoint, pos: LongPoint, trace: Char) =
                 when (trace) {
@@ -350,19 +366,28 @@ object Day9 : Solutions {
                 }
 
             fun Grid<Char>.findTraces(): Grid<Char>? {
-                val spots = findAll { point, ch ->
-                    ch == '.'
-                }
+                //                val dof = findAll { point, ch ->
+                //                    ch == '.'
+                //                }
+                //                    .associateWith { it.possibleTraces().count() }
                 val start = 0L point 0
                 data class State(
                     val last: LongPoint,
                     val pos: LongPoint,
                     val grid: Grid<Char>,
+                    //                    val dof: Map<LongPoint, Int>,
                 )
-                val q = ArrayDeque(listOf(State(start, start.right, this)))
+                //                val q = ArrayDeque(listOf(State(start, start.right, this)))
+                val q =
+                    PriorityQueue<State>(
+                        compareBy { (val grid, val pos) ->
+                            context(grid) { pos.possibleTraces().count() }
+                        },
+                    )
+                q += listOf(State(start, start.right, this))
                 //                val dedupe = mutableSetOf<State>()
                 while (q.isNotEmpty()) {
-                    val state = q.removeLast()
+                    val state = q.remove()
                     (val last, val pos, val grid) = state
                     if (pos == start) {
                         // solution
@@ -399,7 +424,9 @@ object Day9 : Solutions {
                 return null
             }
 
-            grid0.findTraces()?.let { grid ->
+            //            (grid as StringGrid).data.joinToString("\n").debug()
+            grid.findTraces()?.let { grid ->
+                (grid as StringGrid).data.joinToString("\n").debug("\nfinal:\n")
                 grid.indices
                     .map { point -> grid[point]!! to point }
                     .filter { [ch] -> ch != '.' && ch != '#' }
@@ -410,9 +437,10 @@ object Day9 : Solutions {
 
     val try2 = solution {
         part2() {
-            val grid = fillGrid(lines.toStringGrid())
-
-            val mgrid = grid.indices.associateWith { pos -> grid[pos]!! }.toMutableMap()
+            val grid =
+                fillGrid(lines.toStringGrid())
+                    .let { grid -> grid.indices.associateWith { grid[it]!! } }
+                    .toMutableMap()
 
             //            (grid0 as StringGrid).data.joinToString("\n").debug()
 
@@ -427,57 +455,125 @@ object Day9 : Solutions {
                     else -> error("Unknown trace for $trace")
                 }
 
-            fun MutableMap<LongPoint, Char>.findTraces(): MutableMap<LongPoint, Char>? {
+            fun MutableMap<LongPoint, Char>.findTraces(): Boolean {
                 val start = 0L point 0
                 data class State(
                     val last: LongPoint,
                     val pos: LongPoint,
-                    val grid: MutableMap<LongPoint, Char>,
+                    val path: List<LongPoint>,
                 )
-                //                val q = ArrayDeque(listOf(State(start, start.right, this)))
-                //                val dedupe = mutableSetOf<State>()
 
-                fun rec(state: State): MutableMap<LongPoint, Char>? {
-                    (val last, val pos, val grid) = state
+                val fullLenth = this.count { it.value != '#' }
+
+                return DeepRecursiveFunction<State, Boolean> { state ->
+                    (val last, val pos, val path) = state
                     if (pos == start) {
                         // solution
-                        if (grid.values.none { it == '.' }) {
+                        if (path.size == fullLenth) {
                             //                            (grid as
                             // StringGrid).data.joinToString("\n").debug()
-                            return grid
+                            return@DeepRecursiveFunction true
                         }
                         // early loop
-                        return null
+                        return@DeepRecursiveFunction false
                     }
+
+                    if (pos in path) {
+                        error("should never happen!: $pos in $path")
+                    }
+
                     val trace = grid[pos]!!
                     if (trace != '.') {
                         val next = next(last, pos, trace)
-                        grid[pos] = trace
-                        val res = rec(State(pos, next, grid))
-                        grid.remove(pos)
-                        return res
+                        return@DeepRecursiveFunction callRecursive(State(pos, next, path + pos))
                     }
 
                     val traces = context(grid) { pos.possibleTraces2() }
-                    if (traces.isEmpty()) return null
-                    return traces.firstNotNullOf { t ->
+                    if (traces.isEmpty()) return@DeepRecursiveFunction false
+                    traces.forEach { t ->
                         val next = next(last, pos, t)
-                        grid[pos] = trace
-                        val res = rec(State(pos, next, grid))
-                        grid.remove(pos)
-                        res
+                        grid[pos] = t
+                        val ret = callRecursive(State(pos, next, path + pos))
+                        if (ret) return@DeepRecursiveFunction true
+                        grid[pos] = '.'
                     }
-                }
-                return rec(State(start, start.right, this))
+
+                    return@DeepRecursiveFunction false
+                }(State(start, start.right, listOf(start)))
             }
 
-            mgrid.findTraces()?.let { grid ->
+            if (grid.findTraces())
                 grid.entries
                     .filter { (val ch = value) -> ch != '.' && ch != '#' }
                     .sumOf { [point, ch] -> ch.printTimeAt(point) }
-            }
+            else 0
         }
 
+        //        part2() {
+        //            val grid = fillGrid(lines.toStringGrid())
+        //
+        //
+        //            //            (grid0 as StringGrid).data.joinToString("\n").debug()
+        //
+        //            fun next(last: LongPoint, pos: LongPoint, trace: Char) =
+        //                when (trace) {
+        //                    '|' -> if (last.y < pos.y) pos.down else pos.up
+        //                    '-' -> if (last.x < pos.x) pos.right else pos.left
+        //                    'F' -> if (last.y > pos.y) pos.right else pos.down
+        //                    '7' -> if (last.x < pos.x) pos.down else pos.left
+        //                    'L' -> if (last.y < pos.y) pos.right else pos.up
+        //                    'J' -> if (last.x < pos.x) pos.up else pos.left
+        //                    else -> error("Unknown trace for $trace")
+        //                }
+        //
+        //            fun Grid<Char>.findTraces(): Grid<Char>? {
+        //                val start = 0L point 0
+        //                data class State(
+        //                    val last: LongPoint,
+        //                    val pos: LongPoint,
+        //                    val grid: Grid<Char>,
+        //                )
+        //
+        //                return DeepRecursiveFunction<State, Grid<Char>?> { state ->
+        //                    (val last, val pos, val grid) = state
+        //                    if (pos == start) {
+        //                        // solution
+        //                        if (
+        //                            grid.find { point, ch ->
+        //                                ch == '.'
+        //                            } == null
+        //                        ) {
+        //                            //                            (grid as
+        //                            // StringGrid).data.joinToString("\n").debug()
+        //                            return@DeepRecursiveFunction grid
+        //                        }
+        //                        // early loop
+        //                        return@DeepRecursiveFunction null
+        //                    }
+        //                    val trace = grid[pos]!!
+        //                    if (trace != '.') {
+        //                        val next = next(last, pos, trace)
+        //                        return@DeepRecursiveFunction callRecursive(
+        //                            State(pos, next, grid.copy(mapOf(pos to trace))),
+        //                        )
+        //                    }
+        //
+        //                    val traces = context(grid) { pos.possibleTraces() }
+        //                    if (traces.isEmpty()) return@DeepRecursiveFunction null
+        //                    return@DeepRecursiveFunction traces.firstNotNullOfOrNull { t ->
+        //                        val next = next(last, pos, t)
+        //                        callRecursive(State(pos, next, grid.copy(mapOf(pos to trace))))
+        //                    }
+        //                }(State(start, start.right, grid))
+        //            }
+        //
+        //            grid.findTraces()?.let { grid ->
+        //                grid.indices
+        //                    .map { point -> grid[point]!! to point }
+        //                    .filter { [ch] -> ch != '.' && ch != '#' }
+        //                    .sumOf { [ch, point] -> ch.printTimeAt(point) }
+        //            }
+        //        }
         //        part2() {
         //            val grid = input.toGrid()
         //            fun Grid<Char>.findSpots() = findAll { point, ch ->
@@ -539,5 +635,584 @@ object Day9 : Solutions {
         //                    .sumOf { [ch, point] -> ch.printTimeAt(point) }
         //            }
         //        }
+    }
+
+    val try3 = solution {
+        part2() {
+            val grid = fillGrid(lines.toStringGrid())
+            //            (grid0 as StringGrid).data.joinToString("\n").debug()
+
+            fun next(last: LongPoint, pos: LongPoint, trace: Char) =
+                when (trace) {
+                    '|' -> if (last.y < pos.y) pos.down else pos.up
+                    '-' -> if (last.x < pos.x) pos.right else pos.left
+                    'F' -> if (last.y > pos.y) pos.right else pos.down
+                    '7' -> if (last.x < pos.x) pos.down else pos.left
+                    'L' -> if (last.y < pos.y) pos.right else pos.up
+                    'J' -> if (last.x < pos.x) pos.up else pos.left
+                    else -> error("Unknown trace for $trace")
+                }
+
+            fun Grid<Char>.isFilled() = find { point, ch -> ch == '.' } == null
+            fun Grid<Char>.hasLoops(): Boolean {
+                var toCheck =
+                    (this.indices - this.findAll { point, ch -> ch == '.' || ch == '#' }).toSet()
+                fun anyNext(pos: LongPoint) =
+                    when (get(pos)!!) {
+                        '|' -> pos.up
+                        '-' -> pos.right
+                        'F' -> pos.right
+                        '7' -> pos.down
+                        'L' -> pos.right
+                        'J' -> pos.left
+                        else -> error("Unknown trace for $this: $pos -> ${get(pos)!!}")
+                    }
+                val seen = mutableSetOf<LongPoint>()
+                fun isLoop(pos: LongPoint): Boolean {
+                    seen.add(pos)
+                    var last = pos
+                    var curr = anyNext(pos)
+                    while (curr !in seen && curr in toCheck) {
+                        seen.add(curr)
+                        val next = next(last, curr, get(curr)!!)
+                        last = curr
+                        curr = next
+                    }
+                    return curr == pos
+                }
+
+                for (pos in toCheck) {
+                    if (pos in seen) continue
+                    if (isLoop(pos)) return true
+                }
+                return false
+            }
+            fun Grid<Char>.countLoop(): Int {
+                var toCheck =
+                    (this.indices - this.findAll { point, ch -> ch == '.' || ch == '#' }).toSet()
+                fun anyNext(pos: LongPoint) =
+                    when (get(pos)!!) {
+                        '|' -> pos.up
+                        '-' -> pos.right
+                        'F' -> pos.right
+                        '7' -> pos.down
+                        'L' -> pos.right
+                        'J' -> pos.left
+                        else -> error("Unknown trace for $this: $pos -> ${get(pos)!!}")
+                    }
+                val seen = mutableSetOf<LongPoint>()
+                fun isLoop(pos: LongPoint): Boolean {
+                    seen.add(pos)
+                    var last = pos
+                    var curr = anyNext(pos)
+                    while (curr !in seen && curr in toCheck) {
+                        seen.add(curr)
+                        val next = next(last, curr, get(curr)!!)
+                        last = curr
+                        curr = next
+                    }
+                    return curr == pos
+                }
+
+                return toCheck.count { p -> p !in seen && isLoop(p) }
+            }
+
+            fun Grid<Char>.findTraces(): Grid<Char>? {
+                val start = 0L point 0
+                data class State(
+                    val last: LongPoint,
+                    val pos: LongPoint,
+                    val grid: Grid<Char>,
+                )
+
+                val fullLength = this.indices.count { this[it] != '#' }
+
+                val q =
+                    PriorityQueue<State>(
+                        compareBy { (val grid, val pos) ->
+                            context(grid) { pos.possibleTraces().count() }
+                        },
+                    )
+                q += listOf(State(start, start.right, this))
+                //                val dedupe = mutableSetOf<State>()
+                while (q.isNotEmpty()) {
+                    val state = q.remove()
+                    (val last, val pos, val grid) = state
+                    if (pos == start) {
+                        // solution
+                        if (grid.isFilled()) {
+                            //                            (grid as
+                            // StringGrid).data.joinToString("\n").debug()
+                            return grid
+                        }
+                        // early loop
+                        continue
+                    }
+                    //                    if (state in dedupe) {
+                    //                        "hit a dupe!".debug()
+                    //                        continue
+                    //                    }
+                    //                    dedupe.add(state)
+                    val trace = grid[pos]!!
+                    if (trace != '.') {
+                        val next = next(last, pos, trace)
+                        q += State(pos, next, grid.copy(mapOf(pos to trace)))
+                    } else {
+                        val traces = context(grid) { pos.possibleTraces() }
+                        if (traces.isEmpty()) continue
+                        traces.forEach { t ->
+                            val newGrid = fillGrid(grid.copy(mapOf(pos to t)))
+                            if (newGrid.hasLoops()) {
+                                if (newGrid.isFilled() && newGrid.countLoop() == 1) return newGrid
+                                return@forEach
+                            }
+
+                            val next = next(last, pos, t)
+                            q += State(pos, next, newGrid)
+                        }
+                    }
+                }
+                return null
+            }
+
+            //                return DeepRecursiveFunction<State, Grid<Char>?> { (val last, val pos,
+            // val grid) ->
+            //                    if (pos == start) {
+            //                        // solution
+            //                        if (grid.isFilled()) {
+            //                            //                            (grid as
+            //                            // StringGrid).data.joinToString("\n").debug()
+            //                            return@DeepRecursiveFunction grid
+            //                        }
+            //                        // early loop
+            //                        return@DeepRecursiveFunction null
+            //                    }
+            //
+            //                    //                    if (pos in path) {
+            //                    //                        error("should never happen!: $pos in
+            // $path")
+            //                    //                    }
+            //
+            //                    val trace = grid[pos]!!
+            //                    if (trace != '.') {
+            //                        val next = next(last, pos, trace)
+            //                        return@DeepRecursiveFunction callRecursive(State(pos, next,
+            // grid))
+            //                    }
+            //
+            //                    val traces = context(grid) { pos.possibleTraces() }
+            //                    if (traces.isEmpty()) return@DeepRecursiveFunction null
+            //                    return@DeepRecursiveFunction traces.firstNotNullOfOrNull { t ->
+            //                        val newGrid = fillGrid(grid.copy(mapOf(pos to t)))
+            //                        if (newGrid.hasLoops()) {
+            //                            if (newGrid.isFilled() && newGrid.countLoop() == 1)
+            //                                return@firstNotNullOfOrNull newGrid
+            //                            return@firstNotNullOfOrNull null
+            //                        }
+            //
+            //                        val next = next(last, pos, t)
+            //                        return@firstNotNullOfOrNull callRecursive(
+            //                            State(pos, next, newGrid),
+            //                        )
+            //                    }
+            //                }(State(start, start.right, this))
+            //            }
+
+            //            (grid as StringGrid).data.joinToString("\n").debug()
+            grid.findTraces()?.let { grid ->
+                //                (grid as StringGrid).data.joinToString("\n").debug("\nfinal:\n")
+                //                grid.hasLoops().debug("wtf:")
+                grid.indices
+                    .map { point -> grid[point]!! to point }
+                    .filter { [ch] -> ch != '.' && ch != '#' }
+                    .sumOf { [ch, point] -> ch.printTimeAt(point) }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val try4 = solution {
+        part2() {
+            val grid = fillGrid(lines.toStringGrid())
+            //            (grid0 as StringGrid).data.joinToString("\n").debug()
+
+            fun next(last: LongPoint, pos: LongPoint, trace: Char) =
+                when (trace) {
+                    '|' -> if (last.y < pos.y) pos.down else pos.up
+                    '-' -> if (last.x < pos.x) pos.right else pos.left
+                    'F' -> if (last.y > pos.y) pos.right else pos.down
+                    '7' -> if (last.x < pos.x) pos.down else pos.left
+                    'L' -> if (last.y < pos.y) pos.right else pos.up
+                    'J' -> if (last.x < pos.x) pos.up else pos.left
+                    else -> error("Unknown trace for $trace")
+                }
+
+            fun Grid<Char>.isFilled() = find { point, ch -> ch == '.' } == null
+            fun Grid<Char>.hasLoops(): Boolean {
+                var toCheck =
+                    (this.indices - this.findAll { point, ch -> ch == '.' || ch == '#' }).toSet()
+                fun anyNext(pos: LongPoint) =
+                    when (get(pos)!!) {
+                        '|' -> pos.up
+                        '-' -> pos.right
+                        'F' -> pos.right
+                        '7' -> pos.down
+                        'L' -> pos.right
+                        'J' -> pos.left
+                        else -> error("Unknown trace for $this: $pos -> ${get(pos)!!}")
+                    }
+                val seen = mutableSetOf<LongPoint>()
+                fun isLoop(pos: LongPoint): Boolean {
+                    seen.add(pos)
+                    var last = pos
+                    var curr = anyNext(pos)
+                    while (curr !in seen && curr in toCheck) {
+                        seen.add(curr)
+                        val next = next(last, curr, get(curr)!!)
+                        last = curr
+                        curr = next
+                    }
+                    return curr == pos
+                }
+
+                for (pos in toCheck) {
+                    if (pos in seen) continue
+                    if (isLoop(pos)) return true
+                }
+                return false
+            }
+            fun Grid<Char>.countLoop(): Int {
+                var toCheck =
+                    (this.indices - this.findAll { point, ch -> ch == '.' || ch == '#' }).toSet()
+                fun anyNext(pos: LongPoint) =
+                    when (get(pos)!!) {
+                        '|' -> pos.up
+                        '-' -> pos.right
+                        'F' -> pos.right
+                        '7' -> pos.down
+                        'L' -> pos.right
+                        'J' -> pos.left
+                        else -> error("Unknown trace for $this: $pos -> ${get(pos)!!}")
+                    }
+                val seen = mutableSetOf<LongPoint>()
+                fun isLoop(pos: LongPoint): Boolean {
+                    seen.add(pos)
+                    var last = pos
+                    var curr = anyNext(pos)
+                    while (curr !in seen && curr in toCheck) {
+                        seen.add(curr)
+                        val next = next(last, curr, get(curr)!!)
+                        last = curr
+                        curr = next
+                    }
+                    return curr == pos
+                }
+
+                return toCheck.count { p -> p !in seen && isLoop(p) }
+            }
+
+            suspend fun Grid<Char>.findTraces(): Grid<Char>? {
+                val start = 0L point 0
+                data class State(
+                    val last: LongPoint,
+                    val pos: LongPoint,
+                    val grid: Grid<Char>,
+                )
+
+                val fullLength = this.indices.count { this[it] != '#' }
+                val result = CompletableDeferred<Grid<Char>?>()
+                coroutineScope {
+                    val job =
+                        launch(Dispatchers.Default) {
+                            var level = listOf(State(start, start.right, this@findTraces))
+                            //                val dedupe = mutableSetOf<State>()
+                            while (level.isNotEmpty()) {
+                                level =
+                                    level
+                                        .map { state ->
+                                            async {
+                                                (val last, val pos, val grid) = state
+                                                if (pos == start) {
+                                                    // solution
+                                                    if (grid.isFilled()) {
+                                                        //                            (grid as
+                                                        // StringGrid).data.joinToString("\n").debug()
+                                                        println("wtfRESULT")
+                                                        result.complete(grid)
+                                                    }
+                                                    // early loop
+                                                    return@async emptyList()
+                                                }
+                                                val trace = grid[pos]!!
+                                                if (trace != '.') {
+                                                    val next = next(last, pos, trace)
+                                                    listOf(State(pos, next, grid))
+                                                } else {
+                                                    val traces =
+                                                        context(grid) { pos.possibleTraces() }
+                                                    traces.mapNotNull { t ->
+                                                        val newGrid =
+                                                            fillGrid(grid.copy(mapOf(pos to t)))
+                                                        if (newGrid.hasLoops()) {
+                                                            if (
+                                                                newGrid.isFilled() &&
+                                                                    newGrid.countLoop() == 1
+                                                            ) {
+                                                                result.complete(newGrid)
+                                                            }
+                                                            null
+                                                        } else {
+
+                                                            val next = next(last, pos, t)
+                                                            State(pos, next, newGrid)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        .awaitAll()
+                                        .flatten()
+                                //                                println("chk:${level.size}")
+                            }
+                            result.complete(null)
+                        }
+
+                    result.await()
+                    job.cancel()
+                }
+                return result.getCompleted()
+            }
+
+            grid.findTraces()?.let { grid ->
+                //                (grid as StringGrid).data.joinToString("\n").debug("\nfinal:\n")
+                //                grid.hasLoops().debug("wtf:")
+                grid.indices
+                    .map { point -> grid[point]!! to point }
+                    .filter { [ch] -> ch != '.' && ch != '#' }
+                    .sumOf { [ch, point] -> ch.printTimeAt(point) }
+            }
+        }
+    }
+}
+
+object Day9_2 : Solutions {
+    enum class Tile(val ch: Char, val baseCost: Int) {
+        Obstruction('#', 0),
+        Damaged('.', 0),
+        Vertical('|', 2),
+        Horizontal('-', 3),
+        BelowLeft('7', 7),
+        BelowRight('F', 5),
+        AboveLeft('J', 13),
+        AboveRight('L', 11);
+
+        val hasBelow: Boolean
+            get() = this == Vertical || this == BelowLeft || this == BelowRight
+
+        val hasAbove: Boolean
+            get() = this == Vertical || this == AboveLeft || this == AboveRight
+
+        val hasLeft: Boolean
+            get() = this == Horizontal || this == AboveLeft || this == BelowLeft
+
+        val hasRight: Boolean
+            get() = this == Horizontal || this == AboveRight || this == BelowRight
+
+        val blocksBelow: Boolean
+            get() =
+                this == Obstruction || this == Horizontal || this == AboveLeft || this == AboveRight
+
+        val blocksAbove: Boolean
+            get() =
+                this == Obstruction || this == Horizontal || this == BelowLeft || this == BelowRight
+
+        val blocksLeft: Boolean
+            get() =
+                this == Obstruction || this == Vertical || this == BelowRight || this == AboveRight
+
+        val blocksRight: Boolean
+            get() =
+                this == Obstruction || this == Vertical || this == AboveLeft || this == BelowLeft
+
+        companion object {
+            fun parse(ch: Char): Tile =
+                when (ch) {
+                    '#' -> Obstruction
+                    '.' -> Damaged
+                    '|' -> Vertical
+                    '-' -> Horizontal
+                    '7' -> BelowLeft
+                    'F' -> BelowRight
+                    'J' -> AboveLeft
+                    'L' -> AboveRight
+                    else -> throw IllegalArgumentException("Invalid tile: $ch")
+                }
+        }
+    }
+
+    val test = solution {
+        part2 {
+            val grid = lines.map { line ->
+                line.mapTo(mutableListOf()) { Tile.parse(it) }
+            }
+
+            val obstructionCount = grid.sumOf { row ->
+                row.count { tile -> tile == Tile.Obstruction }
+            }
+            val singleLoopLength = (grid.size * grid[0].size) - obstructionCount
+
+            fun cell(r: Int, c: Int): Tile =
+                if (r < 0 || r >= grid.size || c < 0 || c >= grid[0].size) Tile.Obstruction
+                else grid[r][c]
+
+            fun connectBelow(r: Int, c: Int): Boolean = cell(r + 1, c).hasAbove
+            fun connectAbove(r: Int, c: Int): Boolean = cell(r - 1, c).hasBelow
+            fun connectLeft(r: Int, c: Int): Boolean = cell(r, c - 1).hasRight
+            fun connectRight(r: Int, c: Int): Boolean = cell(r, c + 1).hasLeft
+            fun blockedBelow(r: Int, c: Int): Boolean = cell(r + 1, c).blocksAbove
+            fun blockedAbove(r: Int, c: Int): Boolean = cell(r - 1, c).blocksBelow
+            fun blockedLeft(r: Int, c: Int): Boolean = cell(r, c - 1).blocksRight
+            fun blockedRight(r: Int, c: Int): Boolean = cell(r, c + 1).blocksLeft
+
+            fun singleLoopPossible(startR: Int, startC: Int): Boolean {
+                var curR =
+                    when (grid[startR][startC]) {
+                        Tile.Obstruction -> error("Should not happen")
+                        Tile.Damaged -> error("Should not happen")
+                        Tile.Vertical -> startR - 1
+                        Tile.Horizontal -> startR
+                        Tile.BelowLeft -> startR + 1
+                        Tile.BelowRight -> startR + 1
+                        Tile.AboveLeft -> startR - 1
+                        Tile.AboveRight -> startR - 1
+                    }
+                var curC = if (grid[startR][startC] == Tile.Horizontal) startC - 1 else startC
+                var prevR = startR
+                var prevC = startC
+                var loopLength = 1
+                while (curR != startR || curC != startC) {
+                    val [nextR, nextC] =
+                        when (grid[curR][curC]) {
+                            Tile.Obstruction -> error("Should not happen")
+                            Tile.Damaged -> return true
+                            Tile.Vertical ->
+                                if (prevR == curR + 1) curR - 1 to curC else curR + 1 to curC
+                            Tile.Horizontal ->
+                                if (prevC == curC + 1) curR to curC - 1 else curR to curC + 1
+                            Tile.BelowLeft ->
+                                if (prevR == curR + 1) curR to curC - 1 else curR + 1 to curC
+                            Tile.BelowRight ->
+                                if (prevR == curR + 1) curR to curC + 1 else curR + 1 to curC
+                            Tile.AboveLeft ->
+                                if (prevR == curR - 1) curR to curC - 1 else curR - 1 to curC
+                            Tile.AboveRight ->
+                                if (prevR == curR - 1) curR to curC + 1 else curR - 1 to curC
+                        }
+                    loopLength++
+                    prevR = curR
+                    prevC = curC
+                    curR = nextR
+                    curC = nextC
+                }
+                return loopLength == singleLoopLength
+            }
+
+            fun impossibleTile(r: Int, c: Int, tile: Tile): Boolean =
+                when (tile) {
+                    Tile.Obstruction -> true
+                    Tile.Damaged -> true
+                    Tile.Vertical ->
+                        connectLeft(r, c) ||
+                            connectRight(r, c) ||
+                            blockedAbove(r, c) ||
+                            blockedBelow(r, c)
+                    Tile.Horizontal ->
+                        blockedLeft(r, c) ||
+                            blockedRight(r, c) ||
+                            connectAbove(r, c) ||
+                            connectBelow(r, c)
+                    Tile.BelowLeft ->
+                        blockedLeft(r, c) ||
+                            connectRight(r, c) ||
+                            connectAbove(r, c) ||
+                            blockedBelow(r, c)
+                    Tile.BelowRight ->
+                        connectLeft(r, c) ||
+                            blockedRight(r, c) ||
+                            connectAbove(r, c) ||
+                            blockedBelow(r, c)
+                    Tile.AboveLeft ->
+                        blockedLeft(r, c) ||
+                            connectRight(r, c) ||
+                            blockedAbove(r, c) ||
+                            connectBelow(r, c)
+                    Tile.AboveRight ->
+                        connectLeft(r, c) ||
+                            blockedRight(r, c) ||
+                            blockedAbove(r, c) ||
+                            connectBelow(r, c)
+                }
+
+            fun fillSingleLoopFrom(r: Int, c: Int): Boolean {
+                if (r >= grid.size) return true
+                if (c >= grid[r].size) return fillSingleLoopFrom(r + 1, 0)
+                if (grid[r][c] != Tile.Damaged) return fillSingleLoopFrom(r, c + 1)
+                for (tile in Tile.entries) {
+                    if (impossibleTile(r, c, tile)) continue
+                    grid[r][c] = tile
+                    if (singleLoopPossible(r, c) && fillSingleLoopFrom(r, c + 1)) return true
+                    grid[r][c] = Tile.Damaged
+                }
+                return false
+            }
+
+            fun calculateCost(): Long =
+                grid.indices.sumOf { r ->
+                    val row = grid[r]
+                    row.indices.sumOf { c ->
+                        val positionFactor = 1L + r + (c * 1000)
+                        row[c].baseCost * positionFactor
+                    }
+                }
+
+            fun fillKnown() {
+                do {
+                    var added = 0
+                    for (r in grid.indices) {
+                        val row = grid[r]
+                        for (c in row.indices) {
+                            if (row[c] != Tile.Damaged) continue
+                            added++
+                            if (connectAbove(r, c) && connectBelow(r, c)) row[c] = Tile.Vertical
+                            else if (connectLeft(r, c) && connectRight(r, c))
+                                row[c] = Tile.Horizontal
+                            else if (connectBelow(r, c) && connectLeft(r, c))
+                                row[c] = Tile.BelowLeft
+                            else if (connectBelow(r, c) && connectRight(r, c))
+                                row[c] = Tile.BelowRight
+                            else if (connectAbove(r, c) && connectLeft(r, c))
+                                row[c] = Tile.AboveLeft
+                            else if (connectAbove(r, c) && connectRight(r, c))
+                                row[c] = Tile.AboveRight
+                            else if (blockedLeft(r, c) && blockedRight(r, c)) row[c] = Tile.Vertical
+                            else if (blockedAbove(r, c) && blockedBelow(r, c))
+                                row[c] = Tile.Horizontal
+                            else if (blockedAbove(r, c) && blockedRight(r, c))
+                                row[c] = Tile.BelowLeft
+                            else if (blockedAbove(r, c) && blockedLeft(r, c))
+                                row[c] = Tile.BelowRight
+                            else if (blockedBelow(r, c) && blockedRight(r, c))
+                                row[c] = Tile.AboveLeft
+                            else if (blockedBelow(r, c) && blockedLeft(r, c))
+                                row[c] = Tile.AboveRight
+                            else added--
+                        }
+                    }
+                } while (added > 0)
+            }
+
+            fillSingleLoopFrom(0, 0)
+            calculateCost()
+        }
     }
 }
