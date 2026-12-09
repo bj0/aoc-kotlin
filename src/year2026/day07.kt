@@ -7,12 +7,18 @@ import io.ksmt.expr.KExpr
 import io.ksmt.solver.KSolverStatus
 import io.ksmt.solver.z3.KZ3Solver
 import io.ksmt.sort.KRealSort
-import kotlin.collections.component1
-import kotlin.collections.component2
-import kotlin.collections.plusAssign
-import kotlin.use
-import util.*
+import util.IntPoint
+import util.Solutions
+import util.getIntList
+import util.lines
 import util.minus
+import util.parser
+import util.part1
+import util.part2
+import util.plus
+import util.point
+import util.solution
+import util.solveAll
 
 fun main() {
     //  Day7.solveAll(
