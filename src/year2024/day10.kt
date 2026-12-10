@@ -1,6 +1,7 @@
 package year2024
 
 import util.*
+import util.graph.findAllPaths
 
 fun main() {
     Day10.solveAll(
@@ -14,13 +15,13 @@ fun main() {
             32019012
             01329801
             10456732
-        """.trimIndent()
-        )
+            """
+                .trimIndent(),
+        ),
     )
 
     Day10.solveAll()
 }
-
 
 object Day10 : Solutions {
 
@@ -31,7 +32,9 @@ object Day10 : Solutions {
 
             fun walk(path: List<LongPoint>, height: Int = 0): Sequence<List<LongPoint>> = sequence {
                 if (height == 9) yield(path)
-                path.last().neighbors()
+                path
+                    .last()
+                    .neighbors()
                     .filter { map[it] == height + 1 }
                     .forEach { neighbor -> yieldAll(walk(path + neighbor, height + 1)) }
             }
@@ -45,17 +48,22 @@ object Day10 : Solutions {
             val map = lines.map { line -> line.map { it.digitToInt() } }.toGrid()
             val starts = map.findAll { _, c -> c == 0 }
 
-            starts.map { start ->
-                dijkstraAll(
-                    listOf(start),
-                    { map[it.last()] == 9 },
-                    { 1 }) { path ->
-                    val here = path.last()
-                    here.neighbors()
-                        .filter { map[it] == map[here]!! + 1 }
-                        .forEach { yield(path + it) }
-                }.toSet()
-            }.sumOf { it.size }
+            starts
+                .map { start ->
+                    findAllPaths(
+                            start = listOf(start),
+                            isEnd = { map[it.last()] == 9 },
+                            cost = { _, _ -> 1 },
+                        ) { path ->
+                            val here = path.last()
+                            here
+                                .neighbors()
+                                .filter { map[it] == map[here]!! + 1 }
+                                .forEach { yield(path + it) }
+                        }
+                        .toSet()
+                }
+                .sumOf { it.size }
         }
     }
 
@@ -64,14 +72,20 @@ object Day10 : Solutions {
             val map = lines.map { line -> line.map { it.digitToInt() } }.toGrid()
             val starts = map.findAll { _, c -> c == 0 }
 
-            suspend fun SequenceScope<List<LongPoint>>.walk(path: List<LongPoint>, height: Int = 0) {
+            suspend fun SequenceScope<List<LongPoint>>.walk(
+                path: List<LongPoint>,
+                height: Int = 0,
+            ) {
                 if (height == 9) yield(path)
-                path.last().neighbors()
+                path
+                    .last()
+                    .neighbors()
                     .filter { map[it] == height + 1 }
                     .forEach { neighbor -> walk(path + neighbor, height + 1) }
             }
 
-//            starts.parMap(Dispatchers.Default) { sequence { walk(listOf(it)) }.toSet() }.sumOf { it.size }
+            //            starts.parMap(Dispatchers.Default) { sequence { walk(listOf(it)) }.toSet()
+            // }.sumOf { it.size }
             starts.map { sequence { walk(listOf(it)) }.toSet() }.sumOf { it.size }
         }
     }
@@ -83,7 +97,9 @@ object Day10 : Solutions {
 
             fun walk(path: List<LongPoint>, height: Int = 0): Set<List<LongPoint>> {
                 if (height == 9) return setOf(path)
-                return path.last().neighbors()
+                return path
+                    .last()
+                    .neighbors()
                     .filter { map[it] == height + 1 }
                     .fold(emptySet()) { acc, neighbor -> acc + walk(path + neighbor, height + 1) }
             }
@@ -91,7 +107,6 @@ object Day10 : Solutions {
             starts.map { walk(listOf(it)) }.sumOf { it.size }
         }
     }
-
 
     val loop = solution {
         part1 {
@@ -112,7 +127,6 @@ object Day10 : Solutions {
                         continue
                     }
                     q += n.neighbors().filter { map[it] == height + 1 }
-
                 }
                 count
             }
@@ -133,7 +147,10 @@ object Day10 : Solutions {
                         paths.add(path)
                         continue
                     }
-                    q += n.neighbors().filter { map[it] == height + 1 }.map { neighbor -> path + neighbor }
+                    q +=
+                        n.neighbors()
+                            .filter { map[it] == height + 1 }
+                            .map { neighbor -> path + neighbor }
                 }
                 paths.size
             }

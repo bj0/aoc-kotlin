@@ -1,7 +1,8 @@
 package year2024
 
-import util.*
 import java.util.PriorityQueue
+import util.*
+import util.graph.dijkstraAll
 
 fun main() {
     Day16.solveAll(
@@ -22,13 +23,13 @@ fun main() {
             #.###.#.#.#.#.#
             #S..#.....#...#
             ###############
-            """.trimIndent()
-        )
+            """
+                .trimIndent(),
+        ),
     )
 
     Day16.solveAll()
 }
-
 
 object Day16 : Solutions {
     data class State(val pos: LongPoint, val dir: Direction)
@@ -49,12 +50,17 @@ object Day16 : Solutions {
                 val (pos, dir) = cur
                 if (pos == end) return@part1 score
 
-                q += listOf(
-                    cur.copy(pos = pos + dir) to score + 1,
-                    cur.copy(pos = pos + dir.clockwise(), dir = dir.clockwise()) to score + 1001,
-                    cur.copy(pos = pos + dir.counterClockwise(), dir = dir.counterClockwise()) to score + 1001
-                )
-                    .filter { it.first !in visited && grid[it.first.pos] != '#' }
+                q +=
+                    listOf(
+                            cur.copy(pos = pos + dir) to score + 1,
+                            cur.copy(pos = pos + dir.clockwise(), dir = dir.clockwise()) to
+                                score + 1001,
+                            cur.copy(
+                                pos = pos + dir.counterClockwise(),
+                                dir = dir.counterClockwise(),
+                            ) to score + 1001,
+                        )
+                        .filter { it.first !in visited && grid[it.first.pos] != '#' }
             }
         }
 
@@ -83,15 +89,24 @@ object Day16 : Solutions {
                     } else break
                 }
                 val (pos, dir) = state
-                q += listOf(
-                    Path(state.copy(pos = pos + dir), score + 1, path + state),
-                    Path(state.copy(pos = pos + dir.clockwise(), dir = dir.clockwise()), score + 1001, path + state),
-                    Path(
-                        state.copy(pos = pos + dir.counterClockwise(), dir = dir.counterClockwise()),
-                        score + 1001,
-                        path + state
-                    ),
-                ).filter { it.state !in visited && grid[it.state.pos] != '#' }
+                q +=
+                    listOf(
+                            Path(state.copy(pos = pos + dir), score + 1, path + state),
+                            Path(
+                                state.copy(pos = pos + dir.clockwise(), dir = dir.clockwise()),
+                                score + 1001,
+                                path + state,
+                            ),
+                            Path(
+                                state.copy(
+                                    pos = pos + dir.counterClockwise(),
+                                    dir = dir.counterClockwise(),
+                                ),
+                                score + 1001,
+                                path + state,
+                            ),
+                        )
+                        .filter { it.state !in visited && grid[it.state.pos] != '#' }
             }
 
             best.size
@@ -106,26 +121,30 @@ object Day16 : Solutions {
             val end = grid.find { _, c -> c == 'E' }!!
 
             dijkstraAll(
-                start = State(start, Direction.Right),
-                initialCost = 0,
-                isEnd = { it.pos == end },
-                cost = { u, v -> if (u.dir == v.dir) 1 else 1001 }) { cur ->
-                val (pos, dir) = cur
-                listOf(dir, dir.clockwise(), dir.counterClockwise())
-                    .map { State(pos + it, it) }
-                    .filter { grid[it.pos] != '#' }
-                    .forEach { yield(it) }
-            }.flatMap { it.first.map { it.pos } }.toSet().size
+                    start = State(start, Right),
+                    initialCost = 0,
+                    isEnd = { it.pos == end },
+                    cost = { u, v -> if (u.dir == v.dir) 1 else 1001 },
+                ) { cur ->
+                    val (pos, dir) = cur
+                    listOf(dir, dir.clockwise(), dir.counterClockwise())
+                        .map { State(pos + it, it) }
+                        .filter { grid[it.pos] != '#' }
+                        .forEach { yield(it) }
+                }
+                .flatMap { it.path.map { it.pos } }
+                .toSet()
+                .size
         }
     }
 }
 
-fun Collection<LongPoint>.display(grid: Grid<Char>) = this.also {
-    val w = this.maxOf { it.x }
-    val h = this.maxOf { it.y }
-    for (r in 0..h) {
-        for (c in 0..w)
-            print(if (c point r in this) "O" else ".")
-        println("")
+fun Collection<LongPoint>.display(grid: Grid<Char>) =
+    this.also {
+        val w = this.maxOf { it.x }
+        val h = this.maxOf { it.y }
+        for (r in 0..h) {
+            for (c in 0..w) print(if (c point r in this) "O" else ".")
+            println("")
+        }
     }
-}
