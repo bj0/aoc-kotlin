@@ -6,6 +6,20 @@ import java.util.PriorityQueue
 // 1. SINGLE SHORTEST PATH (Strict '<' pruning — fast on high-tie grids)
 // ============================================================================
 
+/**
+ * Finds **one** shortest path from [start] to any node satisfying [isEnd].
+ *
+ * Edge-cost version. Use this when you only need the optimal path, e.g. minimum steps to reach a goal.
+ * The algorithm prunes strictly `<` so the first time an end node is popped it is optimal.
+ * For the state-cost variant where the cost is a property of the node, see [dijkstra] with `cost:(v)->C`.
+ *
+ * @param start Starting node.
+ * @param initialCost Optional starting cost, defaults to zero.
+ * @param isEnd Predicate for goal nodes.
+ * @param cost Cost of traversing an edge `u -> v`.
+ * @param choices Suspended sequence of successors for a node.
+ * @return A [DijResult] with the optimal path and its total cost.
+ */
 inline fun <T, reified C : Comparable<C>> dijkstra(
     start: T,
     initialCost: C? = null,
@@ -25,6 +39,14 @@ inline fun <T, reified C : Comparable<C>> dijkstra(
 }
 
 @JvmName("dijkstraStateCost")
+/**
+ * Finds **one** shortest path where the cost is a property of the destination node.
+ *
+ * State-cost version. Use this when the cost to *enter* a node is known, e.g. entering a cell costs the digit in that cell.
+ * This is equivalent to edge-cost with `cost(u,v)=cost(v)`. It avoids the `initialCost` parameter because the start node's cost is taken from `cost(start)`.
+ *
+ * Prefer the edge-cost overload when the cost depends on the transition `u -> v`.
+ */
 inline fun <T, reified C : Comparable<C>> dijkstra(
     start: T,
     crossinline isEnd: (v: T) -> Boolean,
@@ -45,6 +67,14 @@ inline fun <T, reified C : Comparable<C>> dijkstra(
 // 2. ALL TIED SHORTEST PATHS ('<=' pruning + PathNode)
 // ============================================================================
 
+/**
+ * Finds **all** tied shortest paths from [start] to any node satisfying [isEnd].
+ *
+ * Edge-cost version. Uses `<=` pruning so every distinct optimal path is yielded.
+ * The search stops expanding once a strictly longer distance than the best end distance is dequeued.
+ * Use this for AoC Part 2 questions like “how many different shortest ways” or “which tiles are on any shortest path”.
+ * For a single best path, use [dijkstra] which is faster due to strict `<` pruning.
+ */
 inline fun <T, reified C : Comparable<C>> dijkstraAll(
     start: T,
     initialCost: C? = null,
@@ -62,6 +92,12 @@ inline fun <T, reified C : Comparable<C>> dijkstraAll(
         .map { DijResult(it.path, it.dist.fromLongCost<C>()) }
 
 @JvmName("dijkstraAllStateCost")
+/**
+ * Finds **all** tied shortest paths where the cost is a property of the destination node.
+ *
+ * State-cost variant of [dijkstraAll]. The cost to enter a node is `cost(v)`. No explicit [initialCost] is needed;
+ * the start node's cost is taken from `cost(start)`. Use when the graph is defined by node weights.
+ */
 inline fun <T, reified C : Comparable<C>> dijkstraAll(
     start: T,
     crossinline isEnd: (v: T) -> Boolean,
@@ -80,6 +116,14 @@ inline fun <T, reified C : Comparable<C>> dijkstraAll(
 // 3. ALL POSSIBLE PATHS (No optimality pruning — includes suboptimal paths)
 // ============================================================================
 
+/**
+ * Enumerates **all** paths from [start] to any node satisfying [isEnd], not only optimal ones.
+ *
+ * Use this when you need to count or inspect every feasible route, e.g. “count all paths with cost ≤ K”.
+ * The search is bounded by [maxCost] and can optionally forbid revisiting nodes via [allowCycles].
+ * This is exponential in the worst case and should only be used on small graphs or with a tight [maxCost].
+ * For shortest-path only queries, use [dijkstra] or [dijkstraAll].
+ */
 inline fun <T, reified C : Comparable<C>> findAllPaths(
     start: T,
     initialCost: C? = null,
